@@ -1,0 +1,8 @@
+pandas==2.3.3
+numpy==2.3.5
+scipy==1.16.3
+scikit-learn==1.7.2
+imbalanced-learn==0.14.0
+openpyxl==3.1.5
+plotly==6.3.0
+streamlit==1.51.0
