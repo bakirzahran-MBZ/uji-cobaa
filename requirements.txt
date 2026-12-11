@@ -1,8 +1,9 @@
 streamlit>=1.50
 pandas>=2.1
-numpy
+numpy>=2.0
 scipy
 scikit-learn==1.7.2
 imbalanced-learn==0.14.0
+joblib
 openpyxl
 plotly>=5.20

@@ -314,11 +314,11 @@ def evaluasi(y_true, y_pred):
     return cm, rep, ringkas
 
 
-def feature_importance(model, X_test, y_test, n_repeats=30, random_state=42):
+def feature_importance(model, X_test, y_test, n_repeats=30, random_state=42, n_jobs=-1):
     rf = model.named_steps["rf"]
     gini = pd.Series(rf.feature_importances_, index=FEATURES, name="Gini")
     perm = permutation_importance(model, X_test, y_test, n_repeats=n_repeats, scoring="f1_macro",
-                                  random_state=random_state, n_jobs=-1)
+                                  random_state=random_state, n_jobs=n_jobs)
     imp = pd.DataFrame({"Gini": gini, "Permutation": perm.importances_mean,
                         "Permutation SD": perm.importances_std}, index=FEATURES)
     imp = imp.join(ITEM_META.set_index("kode")[["modul", "karakteristik", "indikator"]])

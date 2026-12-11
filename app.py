@@ -26,6 +26,10 @@ KELAS_WARNA = {"Rendah": "#c8553d", "Sedang": "#e3a72f", "Tinggi": "#1b998b"}
 KAR_WARNA = [BLUE, ORANGE, TEAL, GOLD, "#8e6cc0"]
 FONT = "Segoe UI, Inter, Arial, sans-serif"
 DEFAULT_DATA = Path(__file__).parent / "data_kuesioner.xlsx"
+# Hasil model yang sudah dilatih di laptop (pengaturan default) -> angka identik dengan notebook,
+# dan server Streamlit Cloud (RAM 1 GB) tidak perlu melatih ulang.
+PRECOMPUTED = Path(__file__).parent / "hasil_model.joblib"
+N_JOBS = 1 if Path("/mount/src").exists() else -1   # Streamlit Cloud: 1 proses agar hemat memori
 PLOT_CONFIG = {"displaylogo": False,
                "toImageButtonOptions": {"format": "png", "scale": 3, "filename": "gambar_hasil_penelitian"}}
 
@@ -138,10 +142,13 @@ def load(file_bytes):
     return q.load_raw(io.BytesIO(file_bytes))
 
 
-@st.cache_resource(show_spinner="Melatih model Random Forest (grid search + 5-fold cross-validation)… ± 30 detik")
-def run_model(_X, _y, key, test_size, random_state):
-    res = q.train_model(_X, _y, test_size=test_size, random_state=random_state)
-    imp, per_char = q.feature_importance(res["model"], res["X_test"], res["y_test"])
+@st.cache_resource(max_entries=1, show_spinner="Menyiapkan model Random Forest (grid search + 5-fold cross-validation)…")
+def run_model(_X, _y, key, test_size, random_state, pakai_tersimpan):
+    if pakai_tersimpan and PRECOMPUTED.exists():
+        import joblib
+        return joblib.load(PRECOMPUTED)
+    res = q.train_model(_X, _y, test_size=test_size, random_state=random_state, n_jobs=N_JOBS)
+    imp, per_char = q.feature_importance(res["model"], res["X_test"], res["y_test"], n_jobs=N_JOBS)
     return res, imp, per_char
 
 
@@ -197,7 +204,9 @@ S, y, batas = q.label_kelas(dr)
 dr["skor_komposit"], dr["kelas"] = S, y
 X = dr[q.FEATURES]
 key = (len(df), str(tgl_akhir), filter_ac, test_size, int(random_state), hash(raw_bytes))
-res, imp, per_char = run_model(X, y, key, test_size, int(random_state))
+pengaturan_default = (up is None and not pakai_batas and not filter_ac
+                      and abs(test_size - 0.2) < 1e-9 and int(random_state) == 42)
+res, imp, per_char = run_model(X, y, key, test_size, int(random_state), pengaturan_default)
 cm, rep, ringkas = q.evaluasi(res["y_test"], res["y_pred"])
 
 lolos = ((df_all.AC1 == 4) & (df_all.AC2 == 1))
